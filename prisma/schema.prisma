@@ -1,0 +1,96 @@
+// use prisma-8
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+model Service {
+  id Int @id
+  name String @unique
+  providers ProviderService[]
+  leads Lead[]
+  rotation Rotation?
+}
+
+model Provider {
+  id Int @id
+  name String
+  active Boolean @default(true)
+  monthlyQuota Int @default(10)
+  quotaMonth String
+  used Int @default(0)
+  services ProviderService[]
+  assignments Assignment[]
+  payments Payment[]
+}
+
+model ProviderService {
+  id Int @id @default(autoincrement())
+  providerId Int
+  serviceId Int
+  provider Provider @relation(fields: [providerId], references: [id])
+  service Service @relation(fields: [serviceId], references: [id])
+  @@unique([providerId, serviceId])
+}
+
+model Lead {
+  id Int @id @default(autoincrement())
+  name String
+  mobile String
+  city String
+  description String
+  serviceId Int
+  status String @default("PENDING")
+  pendingReason String?
+  createdAt DateTime @default(now()) @onCreate(now())
+  service Service @relation(fields: [serviceId], references: [id])
+  assignments Assignment[]
+  @@unique([mobile, serviceId])
+}
+
+model Assignment {
+  id Int @id @default(autoincrement())
+  leadId Int
+  providerId Int
+  notificationStatus String @default("PENDING")
+  notificationAttempts Int @default(0)
+  notificationError String?
+  createdAt DateTime @default(now()) @onCreate(now())
+  lead Lead @relation(fields: [leadId], references: [id])
+  provider Provider @relation(fields: [providerId], references: [id])
+  @@unique([leadId, providerId])
+}
+model Rotation {
+  id Int @id @default(autoincrement())
+  serviceId Int @unique
+  cursor Int @default(0)
+  service Service @relation(fields: [serviceId], references: [id])
+}
+model Payment {
+  id Int @id @default(autoincrement())
+  providerId Int
+  status String @default("PENDING")
+  createdAt DateTime @default(now()) @onCreate(now())
+  processedAt DateTime?
+  provider Provider @relation(fields: [providerId], references: [id])
+  events PaymentEvent[]
+  attempts WebhookAttempt[]
+}
+model PaymentEvent {
+  id Int @id @default(autoincrement())
+  eventKey String @unique
+  paymentId Int
+  outcome String
+  processedAt DateTime @default(now()) @onCreate(now())
+  payment Payment @relation(fields: [paymentId], references: [id])
+}
+model WebhookAttempt {
+  id Int @id @default(autoincrement())
+  eventKey String?
+  paymentId Int?
+  outcome String
+  signatureValid Boolean
+  processed Boolean @default(false)
+  receivedAt DateTime @default(now()) @onCreate(now())
+  payment Payment? @relation(fields: [paymentId], references: [id])
+}
